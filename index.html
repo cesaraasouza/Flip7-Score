@@ -17,13 +17,23 @@
         <button id="menuPlayersBtn">👥 Editar jogadores</button>
         <button id="menuAwakeBtn">☀️ Tela sempre acesa</button>
         <button id="menuClearScoreBtn">🧹 Limpar placar e jogadores</button>
+        <button id="menuAboutBtn">ℹ️ Sobre</button>
         <button id="menuCloseBtn">Fechar</button>
         <p>Nova partida mantém os participantes e o histórico de campeões. Limpar placar remove participantes, rodadas e placar atual, mas mantém os campeões salvos.</p>
       </div>
     </div>
+    <div class="menu-panel hidden" id="aboutPanel">
+      <div class="menu-card">
+        <div class="menu-title">Sobre</div>
+        <p>Flip 7 Score, placar não oficial.</p>
+        <p>Versão neste aparelho: <b id="localVersion"></b></p>
+        <p id="onlineVersion"></p>
+        <button id="aboutCloseBtn">Fechar</button>
+      </div>
+    </div>
     <header class="topbar">
       <button class="icon-btn" id="menuBtn">☰</button>
-      <div class="logo">FLIP<span>7</span></div>
+      <img class="logo-img" src="logo.png" alt="Flip 7" />
       <div class="round-pill" id="roundPill">Rodada 1</div>
       <button class="icon-btn" id="awakeBtn" aria-label="Tela sempre acesa">☀️</button>
     </header>

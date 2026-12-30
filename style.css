@@ -16,3 +16,4 @@
 .app:not(.split) main{max-width:600px;margin:0 auto}
 }
 .add-player input{min-width:0;width:100%}
+.logo-img{height:56px;width:auto;min-width:0}.app:has(#players.active) .logo-img{height:96px}

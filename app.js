@@ -1,3 +1,4 @@
+const VERSION = 'v2';
 const STORAGE_KEY = 'flip7-spa-v3-fixed';
 const colors = ['#ffcc00','#8a3ffc','#ff7426','#2583ff','#e9499c','#24c45a','#b0b7c9'];
 let state = loadState();
@@ -224,6 +225,19 @@ function clearScoreData(){
   go('players');
 }
 
+async function openAbout(){
+  closeMenu();
+  document.getElementById('aboutPanel').classList.remove('hidden');
+  document.getElementById('localVersion').textContent=VERSION;
+  const out=document.getElementById('onlineVersion');
+  out.textContent='Consultando a versão online…';
+  try{
+    const r=await fetch('version.json?t='+Date.now(),{cache:'no-store'});
+    if(!r.ok)throw new Error();
+    const v=(await r.json()).version;
+    out.textContent=v===VERSION?`Versão online: ${v}. Você está atualizado.`:`Versão online: ${v}. Feche e abra o app para atualizar.`;
+  }catch(e){out.textContent='Não foi possível consultar a versão online. Verifique a internet.';}
+}
 function openMenu(){document.getElementById('menuPanel').classList.remove('hidden');}
 function closeMenu(){document.getElementById('menuPanel').classList.add('hidden');}
 
@@ -249,6 +263,8 @@ function addPlayer(){
 
 window.addEventListener('DOMContentLoaded',()=>{
   updateRoundPill();
+  document.getElementById('menuAboutBtn').onclick=openAbout;
+  document.getElementById('aboutCloseBtn').onclick=()=>document.getElementById('aboutPanel').classList.add('hidden');
   document.getElementById('menuPlayersBtn').onclick=()=>{closeMenu();go('players');};
   document.getElementById('menuAwakeBtn').onclick=toggleAwake;
   document.getElementById('awakeBtn').onclick=toggleAwake;
