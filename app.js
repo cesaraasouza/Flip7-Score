@@ -3,8 +3,45 @@ const colors = ['#ffcc00','#8a3ffc','#ff7426','#2583ff','#e9499c','#24c45a','#b0
 let state = loadState();
 let roundDraft = {};
 let lastFeedback = null;
+let current = 'players';
+let wakeLock = null;
+let keepAwake = localStorage.getItem('flip7-awake') !== 'off';
+const wide = matchMedia('(orientation: landscape) and (min-width: 900px)');
+state.players.forEach((p,i)=>{p.color=p.color||colors[i%colors.length];});
 
-function defaultState(){return {players:[],started:false,round:1,history:[],champions:[],gameEnded:false};}
+async function applyWakeLock(){
+  try{
+    if(keepAwake && !wakeLock && 'wakeLock' in navigator && document.visibilityState==='visible'){
+      wakeLock=await navigator.wakeLock.request('screen');
+      wakeLock.addEventListener('release',()=>{wakeLock=null;updateAwake();});
+    }else if(!keepAwake && wakeLock){await wakeLock.release();}
+  }catch(e){}
+  updateAwake();
+}
+function updateAwake(){
+  const text=!('wakeLock' in navigator)?'não suportada':!keepAwake?'desligada':wakeLock?'ligada':'toque para ativar';
+  document.getElementById('menuAwakeBtn').textContent=`☀️ Tela sempre acesa: ${text}`;
+  document.getElementById('awakeBtn').classList.toggle('on',!!wakeLock);
+}
+function toggleAwake(){
+  keepAwake=!(keepAwake && wakeLock);
+  localStorage.setItem('flip7-awake',keepAwake?'on':'off');
+  applyWakeLock();
+}
+function movePlayer(i,step){
+  const j=i+step;
+  if(j<0||j>=state.players.length)return;
+  [state.players[i],state.players[j]]=[state.players[j],state.players[i]];
+  saveState();renderPlayers();
+}
+function removePlayer(p){
+  if(state.history.length && !confirm(`Remover ${p.name} da partida? Os pontos continuam no histórico.`))return;
+  state.players=state.players.filter(x=>x.id!==p.id);
+  if(state.history.some(r=>p.id in r.scores)) state.removed.push(p);
+  saveState();renderPlayers();
+}
+
+function defaultState(){return {players:[],started:false,round:1,history:[],champions:[],removed:[],gameEnded:false};}
 function loadState(){try{return {...defaultState(), ...(JSON.parse(localStorage.getItem(STORAGE_KEY))||{})};}catch(e){return defaultState();}}
 function saveState(){localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); updateRoundPill();}
 function uid(){return crypto?.randomUUID ? crypto.randomUUID() : String(Date.now()+Math.random());}
@@ -17,6 +54,12 @@ function formatDate(iso){return new Intl.DateTimeFormat('pt-BR').format(new Date
 function updateRoundPill(){document.getElementById('roundPill').textContent = `Rodada ${roundNumber()}`;}
 
 function go(screen){
+  const split=wide.matches && state.started;
+  if(split && screen==='ranking') screen='round';
+  current=screen;
+  document.querySelector('.app').classList.toggle('split',split);
+  if(split) renderRanking();
+  document.getElementById('startGameBtn').textContent=state.started?'✓ Voltar ao placar':'▶ Iniciar partida';
   document.querySelectorAll('.screen').forEach(s=>s.classList.remove('active'));
   document.getElementById(screen).classList.add('active');
   document.querySelectorAll('.tabs button').forEach(b=>b.classList.toggle('active', b.dataset.go===screen));
@@ -34,8 +77,10 @@ function renderPlayers(){
   state.players.forEach((p,i)=>{
     const row=document.createElement('div');
     row.className='player-row';
-    row.innerHTML=`<div class="avatar" style="background:${colors[i%colors.length]}">●</div><span>${escapeHtml(p.name)}</span><button aria-label="remover">×</button>`;
-    row.querySelector('button').onclick=()=>{state.players=state.players.filter(x=>x.id!==p.id);saveState();renderPlayers();};
+    row.innerHTML=`<div class="avatar" style="background:${p.color}">●</div><span>${escapeHtml(p.name)}</span><button class="up" aria-label="subir">↑</button><button class="down" aria-label="descer">↓</button><button class="del" aria-label="remover">×</button>`;
+    row.querySelector('.up').onclick=()=>movePlayer(i,-1);
+    row.querySelector('.down').onclick=()=>movePlayer(i,1);
+    row.querySelector('.del').onclick=()=>removePlayer(p);
     list.appendChild(row);
   });
 }
@@ -50,7 +95,7 @@ function renderRanking(){
     card.className='rank-card '+(i===0?'leader':'');
     card.innerHTML=`
       <div class="pos">${i+1}</div>
-      <div class="avatar" style="background:${colors[i%colors.length]}">●</div>
+      <div class="avatar" style="background:${p.color}">●</div>
       <div class="rank-name">${escapeHtml(p.name)}</div>
       <div class="rank-score">${s}<small>(${diff>=0?`+${diff}`:diff})</small></div>`;
     list.appendChild(card);
@@ -61,18 +106,19 @@ function renderRoundInputs(){
   document.getElementById('roundSubtitle').textContent=`Rodada ${roundNumber()}`;
   const box=document.getElementById('roundInputs');
   box.innerHTML='';
-  roundDraft={};
-  state.players.forEach((p,i)=>{
-    roundDraft[p.id]={points:'',bust:false};
+  state.players.forEach(p=>{
+    roundDraft[p.id]=roundDraft[p.id]||{points:'',bust:false};
     const row=document.createElement('div');
     row.className='round-line';
     row.innerHTML=`
-      <div class="avatar" style="background:${colors[i%colors.length]}">●</div>
+      <div class="avatar" style="background:${p.color}">●</div>
       <div class="round-name">${escapeHtml(p.name)}</div>
       <input inputmode="numeric" pattern="[0-9]*" placeholder="0" />
       <button class="bomb" aria-label="estourou">💣</button>`;
     const input=row.querySelector('input');
     const bomb=row.querySelector('.bomb');
+    input.value=roundDraft[p.id].points;
+    bomb.classList.toggle('active',roundDraft[p.id].bust);
     input.oninput=()=>{roundDraft[p.id].points=input.value;if(input.value && Number(input.value)>0){roundDraft[p.id].bust=false;bomb.classList.remove('active');}};
     bomb.onclick=()=>{roundDraft[p.id].bust=!roundDraft[p.id].bust;bomb.classList.toggle('active',roundDraft[p.id].bust);if(roundDraft[p.id].bust){input.value='0';roundDraft[p.id].points='0';}};
     box.appendChild(row);
@@ -85,6 +131,7 @@ function saveRound(){
   const scores={};
   state.players.forEach(p=>{const d=roundDraft[p.id]||{};scores[p.id]=d.bust?0:Math.max(0,Number(d.points)||0);});
   state.history.push({round:roundNumber(),date:new Date().toISOString(),scores});
+  roundDraft={};
   saveState();
   const afterLeader=sortedPlayers()[0];
   const champ=championCandidate();
@@ -137,9 +184,9 @@ function finishGame(){
 function renderHistory(){
   const table=document.getElementById('historyTable');
   if(!state.history.length){table.innerHTML='<tr><td>Nenhuma rodada salva.</td></tr>';return;}
-  const players=state.players;
+  const players=[...state.players,...state.removed];
   const header=`<tr><th>Rodada</th>${players.map(p=>`<th>${escapeHtml(p.name)}</th>`).join('')}</tr>`;
-  const body=[...state.history].reverse().map(r=>`<tr><td>${r.round}</td>${players.map(p=>`<td>${r.scores[p.id]===0?'💣':r.scores[p.id]??0}</td>`).join('')}</tr>`).join('');
+  const body=[...state.history].reverse().map(r=>`<tr><td>${r.round}</td>${players.map(p=>`<td>${r.scores[p.id]===0?'💣':r.scores[p.id]??'–'}</td>`).join('')}</tr>`).join('');
   const foot=`<tr><th>Total</th>${players.map(p=>`<th>${scoreOf(p.id)}</th>`).join('')}</tr>`;
   table.innerHTML=header+body+foot;
 }
@@ -158,6 +205,8 @@ function renderChampions(){
 
 function newGame(keepPlayers=true){
   state.history=[];
+  state.removed=[];
+  roundDraft={};
   state.started=keepPlayers && state.players.length>0;
   state.gameEnded=false;
   saveState();
@@ -182,15 +231,17 @@ function undo(){
   if(!state.history.length)return;
   state.history.pop();
   state.gameEnded=false;
+  roundDraft={};
   saveState();
-  renderRanking();
+  go('ranking');
 }
 
 function addPlayer(){
   const input=document.getElementById('playerNameInput');
   const name=input.value.trim();
   if(!name)return;
-  state.players.push({id:uid(),name});
+  const color=colors.find(c=>!state.players.some(p=>p.color===c))||colors[state.players.length%colors.length];
+  state.players.push({id:uid(),name,color});
   input.value='';
   saveState();
   renderPlayers();
@@ -198,6 +249,13 @@ function addPlayer(){
 
 window.addEventListener('DOMContentLoaded',()=>{
   updateRoundPill();
+  document.getElementById('menuPlayersBtn').onclick=()=>{closeMenu();go('players');};
+  document.getElementById('menuAwakeBtn').onclick=toggleAwake;
+  document.getElementById('awakeBtn').onclick=toggleAwake;
+  document.addEventListener('visibilitychange',applyWakeLock);
+  document.addEventListener('click',e=>{if(!e.target.closest('#awakeBtn,#menuAwakeBtn'))applyWakeLock();});
+  wide.addEventListener('change',()=>go(current));
+  applyWakeLock();
   document.getElementById('addPlayerBtn').onclick=addPlayer;
   document.getElementById('playerNameInput').addEventListener('keydown',e=>{if(e.key==='Enter')addPlayer();});
   document.getElementById('startGameBtn').onclick=()=>{if(!state.players.length)return;state.started=true;saveState();go('ranking');};
