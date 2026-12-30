@@ -28,9 +28,14 @@
         <p>Flip 7 Score, placar não oficial.</p>
         <p>Versão neste aparelho: <b id="localVersion"></b></p>
         <p id="onlineVersion"></p>
+        <button id="newsBtn">O que há de novo</button>
         <button id="aboutCloseBtn">Fechar</button>
       </div>
     </div>
+    <div class="menu-panel hidden" id="editPanel"><div class="menu-card">
+      <div class="menu-title" id="editTitle"></div><div id="editRows"></div>
+      <button id="editSaveBtn">Salvar correção</button><button id="editCancelBtn">Cancelar</button>
+    </div></div>
     <header class="topbar">
       <button class="icon-btn" id="menuBtn">☰</button>
       <img class="logo-img" src="logo.png" alt="Flip 7" />
@@ -58,6 +63,7 @@
           <p>Primeiro a 200 pontos vence.</p>
         </div>
         <div id="rankingList" class="ranking-list"></div>
+        <button class="success hidden" id="rankFinishBtn">🏆 Encerrar jogo</button>
         <button class="primary" id="endRoundBtn">Encerrar rodada</button>
         <div class="two-actions">
           <button class="secondary" id="historyBtn">▦ Histórico</button>
@@ -74,7 +80,7 @@
           </div>
           <button class="icon-btn">ⓘ</button>
         </div>
-        <p class="helper">Digite os pontos de cada jogador. Toque na bombinha para marcar estourou.</p>
+        <p class="helper">💣 marca estouro. 7️⃣ registra um Flip 7: digite os pontos já com os +15.</p>
         <div id="roundInputs" class="round-inputs"></div>
         <div class="tip"><b>💣 Estourou?</b><br>Quando marcado, o jogador recebe 0 ponto na rodada.</div>
         <button class="success" id="saveRoundBtn">✓ Salvar e atualizar</button>
@@ -96,13 +102,20 @@
           <button class="icon-btn" data-go="ranking">‹</button>
           <div>
             <h1>Histórico das rodadas</h1>
-            <p>Tabela com todas as rodadas.</p>
+            <p>Toque em uma rodada para corrigir.</p>
           </div>
           <div></div>
         </div>
         <div class="table-wrap">
           <table id="historyTable"></table>
         </div>
+      </section>
+
+      <section id="stats" class="screen"><div class="backline"><button class="icon-btn" data-go="ranking">‹</button><div><h1>📊 Estatísticas</h1></div><div></div></div><p class="helper">Todas as partidas registradas a partir da v3, mais a atual.</p><div class="table-wrap"><table id="statsTable"></table></div></section>
+
+      <section id="news" class="screen"><div class="backline"><button class="icon-btn" data-go="ranking">‹</button><div><h1>Novidades</h1></div><div></div></div>
+        <div class="tip"><b>v3</b><br>Aviso de empate com nova rodada, correção de rodadas anteriores, indicador de quem dá as cartas, estatísticas e esta página.</div>
+        <div class="tip"><b>v2</b><br>Edição de jogadores durante a partida, iPad na horizontal, tela sempre acesa, logo e tela Sobre.</div>
       </section>
 
       <section id="champions" class="screen">
@@ -123,6 +136,7 @@
       <button data-go="ranking">🏆<span>Ranking</span></button>
       <button data-go="round">✎<span>Encerrar</span></button>
       <button data-go="history">▦<span>Histórico</span></button>
+      <button data-go="stats">📊<span>Estatísticas</span></button>
       <button data-go="champions">👑<span>Campeões</span></button>
     </nav>
   </div>
