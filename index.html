@@ -17,6 +17,8 @@
         <button id="menuPlayersBtn">👥 Editar jogadores</button>
         <button id="menuAwakeBtn">☀️ Tela sempre acesa</button>
         <button id="menuClearScoreBtn">🧹 Limpar placar e jogadores</button>
+        <button id="menuLayoutBtn"></button>
+        <button id="menuThemeBtn"></button>
         <button id="menuAboutBtn">ℹ️ Sobre</button>
         <button id="menuCloseBtn">Fechar</button>
         <p>Nova partida mantém os participantes e o histórico de campeões. Limpar placar remove participantes, rodadas e placar atual, mas mantém os campeões salvos.</p>
@@ -25,10 +27,10 @@
     <div class="menu-panel hidden" id="aboutPanel">
       <div class="menu-card">
         <div class="menu-title">Sobre</div>
-        <p>Flip 7 Score, placar não oficial.</p>
-        <p>Versão neste aparelho: <b id="localVersion"></b></p>
+        <p>Placar não oficial para o jogo Flip 7. Registre as rodadas, acompanhe a liderança e veja quem chega primeiro aos 200 pontos.</p>
+        <div class="version-box" id="localVersion"></div>
         <p id="onlineVersion"></p>
-        <button id="newsBtn">O que há de novo</button>
+        <button id="newsBtn">Novidades por versão</button>
         <button id="aboutCloseBtn">Fechar</button>
       </div>
     </div>
@@ -80,7 +82,7 @@
           </div>
           <button class="icon-btn">ⓘ</button>
         </div>
-        <p class="helper">💣 marca estouro. 7️⃣ registra um Flip 7: digite os pontos já com os +15.</p>
+        <p class="helper">Se o jogador estourou, toque na 💣: os pontos ficam travados em zero.</p>
         <div id="roundInputs" class="round-inputs"></div>
         <div class="tip"><b>💣 Estourou?</b><br>Quando marcado, o jogador recebe 0 ponto na rodada.</div>
         <button class="success" id="saveRoundBtn">✓ Salvar e atualizar</button>
@@ -114,8 +116,7 @@
       <section id="stats" class="screen"><div class="backline"><button class="icon-btn" data-go="ranking">‹</button><div><h1>📊 Estatísticas</h1></div><div></div></div><p class="helper">Todas as partidas registradas a partir da v3, mais a atual.</p><div class="table-wrap"><table id="statsTable"></table></div></section>
 
       <section id="news" class="screen"><div class="backline"><button class="icon-btn" data-go="ranking">‹</button><div><h1>Novidades</h1></div><div></div></div>
-        <div class="tip"><b>v3</b><br>Aviso de empate com nova rodada, correção de rodadas anteriores, indicador de quem dá as cartas, estatísticas e esta página.</div>
-        <div class="tip"><b>v2</b><br>Edição de jogadores durante a partida, iPad na horizontal, tela sempre acesa, logo e tela Sobre.</div>
+        <div class="tip"><b>Versão 2</b><ul><li><b>Jogadores:</b> adicione, remova ou reordene durante a partida.</li><li><b>Quem dá as cartas:</b> indicação do jogador da vez, que avança a cada rodada.</li><li><b>Estouro:</b> a bomba trava os pontos do jogador em zero.</li><li><b>Liderança e empates:</b> líder em verde e aviso com todos os empatados. Empate a partir de 200 pontos pede nova rodada.</li><li><b>Correção de rodadas:</b> toque em uma rodada no Histórico para ajustar.</li><li><b>Estatísticas:</b> vitórias, melhor rodada, média e estouros de cada jogador.</li><li><b>Tela:</b> sempre acesa, tema claro ou escuro e layout em retrato ou paisagem, inclusive no iPad.</li><li><b>Visual e versão:</b> logo do jogo e página Sobre com a versão instalada e a publicada.</li></ul></div>
       </section>
 
       <section id="champions" class="screen">

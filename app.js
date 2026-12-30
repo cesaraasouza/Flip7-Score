@@ -1,10 +1,31 @@
-const VERSION = 'v3';
+const VERSION = 'v2';
+let theme = localStorage.getItem('flip7-theme')||'dark';
+function applyTheme(){
+  document.documentElement.dataset.theme=theme;
+  document.querySelector('meta[name=theme-color]').content=theme==='light'?'#f4f2fb':'#070914';
+  document.getElementById('menuThemeBtn').textContent=`🌓 Tema: ${theme==='light'?'claro':'escuro'}`;
+}
+function toggleTheme(){theme=theme==='light'?'dark':'light';localStorage.setItem('flip7-theme',theme);applyTheme();}
 const STORAGE_KEY = 'flip7-spa-v3-fixed';
 const colors = ['#ffcc00','#8a3ffc','#ff7426','#2583ff','#e9499c','#24c45a','#b0b7c9'];
 let state = loadState();
 let roundDraft = {};
 let lastFeedback = null;
 let current = 'players';
+const LAYOUTS={auto:'automática',portrait:'retrato',landscape:'paisagem'};
+let layout=localStorage.getItem('flip7-layout')||'auto';
+function applyLayout(){
+  document.getElementById('menuLayoutBtn').textContent=`📱 Orientação: ${LAYOUTS[layout]}`;
+  try{ if(layout==='auto') screen.orientation?.unlock?.(); else screen.orientation?.lock?.(layout)?.catch(()=>{}); }catch(e){}
+}
+function cycleLayout(){
+  const k=Object.keys(LAYOUTS);
+  layout=k[(k.indexOf(layout)+1)%k.length];
+  localStorage.setItem('flip7-layout',layout);
+  applyLayout();
+  if(layout==='landscape'&&innerWidth<700) alert('Gire o aparelho para ver o placar em paisagem.');
+  go(current);
+}
 let wakeLock = null;
 let keepAwake = localStorage.getItem('flip7-awake') !== 'off';
 const wide = matchMedia('(orientation: landscape) and (min-width: 900px)');
@@ -54,14 +75,16 @@ function leaders(){const top=sortedPlayers()[0]; return top&&scoreOf(top.id)>=20
 function championCandidate(){const l=leaders(); return l.length===1?l[0]:null;}
 function dealer(){return state.players.find(p=>p.id===state.dealer)||state.players[0];}
 function nextAfter(p){const i=state.players.indexOf(p); return state.players[(i+1)%state.players.length];}
-function badge(p){return dealer()&&dealer().id===p.id?' 🃏':'';}
+const CARDS='<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="6" width="11" height="15" rx="2" transform="rotate(-10 8 13)"/><rect x="10" y="4" width="11" height="15" rx="2" transform="rotate(10 15 11)"/></svg>';
+function badge(p){return dealer()&&dealer().id===p.id?`<small class="dealer">${CARDS} Dá as cartas</small>`:'';}
+function tiedTop(){const top=sortedPlayers()[0]; return top?state.players.filter(p=>scoreOf(p.id)===scoreOf(top.id)):[];}
 const isBust=(r,id)=>r.busts?!!r.busts[id]:r.scores[id]===0;
 function escapeHtml(s){return String(s).replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#039;'}[m]));}
 function formatDate(iso){return new Intl.DateTimeFormat('pt-BR').format(new Date(iso));}
 function updateRoundPill(){document.getElementById('roundPill').textContent = `Rodada ${roundNumber()}`;}
 
 function go(screen){
-  const split=wide.matches && state.started;
+  const split=state.started && (layout==='landscape'?innerWidth>=700:layout==='auto'&&wide.matches);
   if(split && screen==='ranking') screen='round';
   current=screen;
   document.querySelector('.app').classList.toggle('split',split);
@@ -85,7 +108,7 @@ function renderPlayers(){
   state.players.forEach((p,i)=>{
     const row=document.createElement('div');
     row.className='player-row';
-    row.innerHTML=`<div class="avatar" style="background:${p.color}">●</div><span>${escapeHtml(p.name)}</span><button class="up deal ${badge(p)?'on':''}" aria-label="dá as cartas">🃏</button><button class="mv-up" aria-label="subir">↑</button><button class="down" aria-label="descer">↓</button><button class="del" aria-label="remover">×</button>`;
+    row.innerHTML=`<div class="avatar" style="background:${p.color}">●</div><span>${escapeHtml(p.name)}</span><button class="up deal ${badge(p)?'on':''}" aria-label="dá as cartas">${CARDS}</button><button class="mv-up" aria-label="subir">↑</button><button class="down" aria-label="descer">↓</button><button class="del" aria-label="remover">×</button>`;
     row.querySelector('.deal').onclick=()=>{state.dealer=p.id;saveState();renderPlayers();};
     row.querySelector('.mv-up').onclick=()=>movePlayer(i,-1);
     row.querySelector('.down').onclick=()=>movePlayer(i,1);
@@ -100,12 +123,13 @@ function renderRanking(){
   document.getElementById('rankFinishBtn').classList.toggle('hidden',!championCandidate()||state.gameEnded);
   document.querySelector('#ranking .title-block p').textContent=leaders().length>1?'🤝 Empate! Joguem mais uma rodada.':'Primeiro a 200 pontos vence.';
   if(!state.players.length){list.innerHTML='<p class="helper">Adicione participantes para começar.</p>';return;}
-  sortedPlayers().forEach((p,i)=>{
-    const s=scoreOf(p.id), diff=s-200;
+  const ranked=sortedPlayers(), top=scoreOf(ranked[0].id);
+  ranked.forEach(p=>{
+    const s=scoreOf(p.id), diff=s-200, pos=1+ranked.filter(x=>scoreOf(x.id)>s).length;
     const card=document.createElement('div');
-    card.className='rank-card '+(i===0?'leader':'');
+    card.className='rank-card '+(state.history.length&&s===top?'leader':'');
     card.innerHTML=`
-      <div class="pos">${i+1}</div>
+      <div class="pos">${pos}</div>
       <div class="avatar" style="background:${p.color}">●</div>
       <div class="rank-name">${escapeHtml(p.name)}${badge(p)}</div>
       <div class="rank-score">${s}<small>(${diff>=0?`+${diff}`:diff})</small></div>`;
@@ -125,18 +149,14 @@ function renderRoundInputs(){
       <div class="avatar" style="background:${p.color}">●</div>
       <div class="round-name">${escapeHtml(p.name)}${badge(p)}</div>
       <input inputmode="numeric" pattern="[0-9]*" placeholder="0" />
-      <button class="bomb" aria-label="estourou">💣</button>
-      <button class="bomb seven" aria-label="flip 7">7️⃣</button>`;
+      <button class="bomb" aria-label="estourou">💣</button>`;
     const input=row.querySelector('input');
     const bomb=row.querySelector('.bomb');
     input.value=roundDraft[p.id].points;
+    input.disabled=roundDraft[p.id].bust;
     bomb.classList.toggle('active',roundDraft[p.id].bust);
     input.oninput=()=>{roundDraft[p.id].points=input.value;if(input.value && Number(input.value)>0){roundDraft[p.id].bust=false;bomb.classList.remove('active');}};
-    bomb.onclick=()=>{roundDraft[p.id].bust=!roundDraft[p.id].bust;bomb.classList.toggle('active',roundDraft[p.id].bust);if(roundDraft[p.id].bust){input.value='0';roundDraft[p.id].points='0';}};
-    const seven=row.querySelector('.seven');
-    seven.classList.toggle('active',!!roundDraft[p.id].flip7);
-    seven.onclick=()=>{const d=roundDraft[p.id];d.flip7=!d.flip7;seven.classList.toggle('active',d.flip7);if(d.flip7&&d.bust){d.bust=false;d.points='';input.value='';bomb.classList.remove('active');}};
-    bomb.addEventListener('click',()=>{if(roundDraft[p.id].bust){roundDraft[p.id].flip7=false;seven.classList.remove('active');}});
+    bomb.onclick=()=>{roundDraft[p.id].bust=!roundDraft[p.id].bust;bomb.classList.toggle('active',roundDraft[p.id].bust);input.disabled=roundDraft[p.id].bust;input.value=roundDraft[p.id].bust?'0':'';roundDraft[p.id].points=input.value;};
     box.appendChild(row);
   });
 }
@@ -146,10 +166,10 @@ function saveRound(){
   const beforeLeader=sortedPlayers()[0];
   const scores={};
   state.players.forEach(p=>{const d=roundDraft[p.id]||{};scores[p.id]=d.bust?0:Math.max(0,Number(d.points)||0);});
-  const busts={},flip7={};
-  state.players.forEach(p=>{const d=roundDraft[p.id]||{};busts[p.id]=!!d.bust;flip7[p.id]=!!d.flip7&&!d.bust;});
+  const busts={};
+  state.players.forEach(p=>{const d=roundDraft[p.id]||{};busts[p.id]=!!d.bust;});
   const d=dealer();
-  state.history.push({round:roundNumber(),date:new Date().toISOString(),scores,busts,flip7,dealer:d.id});
+  state.history.push({round:roundNumber(),date:new Date().toISOString(),scores,busts,dealer:d.id});
   state.dealer=nextAfter(d).id;
   roundDraft={};
   saveState();
@@ -159,6 +179,8 @@ function saveRound(){
     lastFeedback={type:'tie',player:afterLeader,score:scoreOf(afterLeader.id)};
   }else if(champ){
     lastFeedback={type:'champion',player:champ,score:scoreOf(champ.id)};
+  }else if(tiedTop().length>1){
+    lastFeedback={type:'leadTie',player:afterLeader,score:scoreOf(afterLeader.id)};
   }else if(beforeLeader && afterLeader && beforeLeader.id!==afterLeader.id){
     lastFeedback={type:'newLeader',player:afterLeader,score:scoreOf(afterLeader.id)};
   }else{
@@ -174,7 +196,15 @@ function renderFeedback(){
   const card=document.getElementById('feedbackCard');
   const finish=document.getElementById('finishGameBtn');
   const p=lastFeedback.player;
-  if(lastFeedback.type==='tie'){
+  const tie=lastFeedback.type==='tie'||lastFeedback.type==='leadTie';
+  const names=tie?tiedTop().map(x=>x.name):[p.name];
+  document.getElementById('feedback').classList.toggle('gold',lastFeedback.type==='champion');
+  if(lastFeedback.type==='leadTie'){
+    document.getElementById('feedbackIcon').textContent='🤝';
+    title.textContent='Empate na liderança!';
+    text.textContent=`${names.join(' e ')} estão empatados.`;
+    finish.classList.add('hidden');
+  } else if(lastFeedback.type==='tie'){
     document.getElementById('feedbackIcon').textContent='🤝';
     title.textContent='Empate!';
     text.textContent=`${leaders().map(x=>x.name).join(' e ')} empataram. Joguem mais uma rodada.`;
@@ -195,7 +225,7 @@ function renderFeedback(){
     text.textContent=`${p.name} continua na liderança.`;
     finish.classList.add('hidden');
   }
-  card.innerHTML=`<div class="big-name">${escapeHtml(lastFeedback.type==='tie'?leaders().map(x=>x.name).join(' · '):p.name)}</div><div class="big-score">${lastFeedback.score}</div><div>pontos</div>`;
+  card.innerHTML=`<div class="big-name">${escapeHtml(names.join(' e '))}</div><div class="big-score">${lastFeedback.score}</div><div>pontos</div>`;
 }
 
 function finishGame(){
@@ -213,38 +243,41 @@ function renderHistory(){
   if(!state.history.length){table.innerHTML='<tr><td>Nenhuma rodada salva.</td></tr>';return;}
   const players=[...state.players,...state.removed];
   const header=`<tr><th>Rodada</th>${players.map(p=>`<th>${escapeHtml(p.name)}</th>`).join('')}</tr>`;
-  const body=[...state.history].reverse().map(r=>`<tr data-round="${r.round}"><td>${r.round} ✎</td>${players.map(p=>`<td>${isBust(r,p.id)?'💣':(r.scores[p.id]??'–')+(r.flip7?.[p.id]?' 7️⃣':'')}</td>`).join('')}</tr>`).join('');
+  const body=[...state.history].reverse().map(r=>`<tr data-round="${r.round}"><td>${r.round} ✎</td>${players.map(p=>`<td>${isBust(r,p.id)?'💣':(r.scores[p.id]??'–')}</td>`).join('')}</tr>`).join('');
   const foot=`<tr><th>Total</th>${players.map(p=>`<th>${scoreOf(p.id)}</th>`).join('')}</tr>`;
   table.innerHTML=header+body+foot;
   table.querySelectorAll('[data-round]').forEach(tr=>tr.onclick=()=>openEdit(Number(tr.dataset.round)));
 }
 
 function named(r){
-  const o={scores:{},busts:{},flip7:{}};
-  [...state.players,...state.removed].forEach(p=>{if(p.id in r.scores){o.scores[p.name]=r.scores[p.id];o.busts[p.name]=isBust(r,p.id);o.flip7[p.name]=!!r.flip7?.[p.id];}});
+  const o={scores:{},busts:{}};
+  [...state.players,...state.removed].forEach(p=>{if(p.id in r.scores){o.scores[p.name]=r.scores[p.id];o.busts[p.name]=isBust(r,p.id);}});
   return o;
 }
 function renderStats(){
   const all=[...state.past,...state.history.map(named)], t={};
-  all.forEach(r=>Object.keys(r.scores).forEach(n=>{const s=t[n]=t[n]||{n:0,sum:0,best:0,bust:0,f7:0};s.n++;s.sum+=r.scores[n];s.best=Math.max(s.best,r.scores[n]);s.bust+=r.busts[n]?1:0;s.f7+=r.flip7[n]?1:0;}));
-  document.getElementById('statsTable').innerHTML=Object.keys(t).length?'<tr><th>Jogador</th><th>Vitórias</th><th>Melhor</th><th>Média</th><th>💣</th><th>7️⃣</th></tr>'+Object.entries(t).map(([n,s])=>`<tr><td>${escapeHtml(n)}</td><td>${state.champions.filter(c=>c.playerName===n).length}</td><td>${s.best}</td><td>${Math.round(s.sum/s.n)}</td><td>${s.bust}</td><td>${s.f7}</td></tr>`).join(''):'<tr><td>Nenhuma rodada salva.</td></tr>';
+  all.forEach(r=>Object.keys(r.scores).forEach(n=>{const s=t[n]=t[n]||{n:0,sum:0,best:0,bust:0};s.n++;s.sum+=r.scores[n];s.best=Math.max(s.best,r.scores[n]);s.bust+=r.busts[n]?1:0;}));
+  document.getElementById('statsTable').innerHTML=Object.keys(t).length?'<tr><th>Jogador</th><th>Vitórias</th><th>Melhor</th><th>Média</th><th>💣</th></tr>'+Object.entries(t).map(([n,s])=>`<tr><td>${escapeHtml(n)}</td><td>${state.champions.filter(c=>c.playerName===n).length}</td><td>${s.best}</td><td>${Math.round(s.sum/s.n)}</td><td>${s.bust}</td></tr>`).join(''):'<tr><td>Nenhuma rodada salva.</td></tr>';
 }
 let editing=null;
 function openEdit(n){
   if(state.gameEnded){alert('Partida encerrada. Não é possível corrigir rodadas.');return;}
   editing=state.history.find(r=>r.round===n);
   document.getElementById('editTitle').textContent=`Corrigir rodada ${n}`;
-  document.getElementById('editRows').innerHTML=[...state.players,...state.removed].filter(p=>p.id in editing.scores).map(p=>`<div class="edit-row" data-id="${p.id}"><span>${escapeHtml(p.name)}</span><input type="number" min="0" inputmode="numeric" value="${editing.scores[p.id]}"><label>💣<input type="checkbox" class="b" ${isBust(editing,p.id)?'checked':''}></label><label>7️⃣<input type="checkbox" class="f" ${editing.flip7?.[p.id]?'checked':''}></label></div>`).join('');
+  document.getElementById('editRows').innerHTML=[...state.players,...state.removed].filter(p=>p.id in editing.scores).map(p=>`<div class="edit-row" data-id="${p.id}"><span>${escapeHtml(p.name)}</span><input type="number" min="0" inputmode="numeric" value="${editing.scores[p.id]}"><label>💣<input type="checkbox" class="b" ${isBust(editing,p.id)?'checked':''}></label></div>`).join('');
+  document.querySelectorAll('.edit-row').forEach(row=>{
+    const b=row.querySelector('.b'), inp=row.querySelector('input[type=number]');
+    inp.disabled=b.checked;
+    b.onchange=()=>{inp.disabled=b.checked;if(b.checked)inp.value=0;};
+  });
   document.getElementById('editPanel').classList.remove('hidden');
 }
 function closeEdit(){document.getElementById('editPanel').classList.add('hidden');}
 function saveEdit(){
   editing.busts=editing.busts||Object.fromEntries(Object.keys(editing.scores).map(id=>[id,editing.scores[id]===0]));
-  editing.flip7=editing.flip7||{};
   document.querySelectorAll('.edit-row').forEach(row=>{
     const id=row.dataset.id, bust=row.querySelector('.b').checked;
     editing.busts[id]=bust;
-    editing.flip7[id]=!bust&&row.querySelector('.f').checked;
     editing.scores[id]=bust?0:Math.max(0,Number(row.querySelector('input[type=number]').value)||0);
   });
   saveState();closeEdit();go('history');
@@ -287,7 +320,7 @@ function clearScoreData(){
 async function openAbout(){
   closeMenu();
   document.getElementById('aboutPanel').classList.remove('hidden');
-  document.getElementById('localVersion').textContent=VERSION;
+  document.getElementById('localVersion').textContent=VERSION.replace('v','Versão ');
   const out=document.getElementById('onlineVersion');
   out.textContent='Consultando a versão online…';
   try{
@@ -327,6 +360,11 @@ window.addEventListener('DOMContentLoaded',()=>{
   document.getElementById('editSaveBtn').onclick=saveEdit;
   document.getElementById('editCancelBtn').onclick=closeEdit;
   document.getElementById('newsBtn').onclick=()=>{document.getElementById('aboutPanel').classList.add('hidden');go('news');};
+  document.getElementById('menuLayoutBtn').onclick=cycleLayout;
+  addEventListener('resize',()=>{const s=state.started&&(layout==='landscape'?innerWidth>=700:layout==='auto'&&wide.matches);if(s!==document.querySelector('.app').classList.contains('split'))go(current);});
+  applyLayout();
+  applyTheme();
+  document.getElementById('menuThemeBtn').onclick=toggleTheme;
   document.getElementById('menuAboutBtn').onclick=openAbout;
   document.getElementById('aboutCloseBtn').onclick=()=>document.getElementById('aboutPanel').classList.add('hidden');
   document.getElementById('menuPlayersBtn').onclick=()=>{closeMenu();go('players');};
